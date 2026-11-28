@@ -17,3 +17,15 @@
 .auth-tabs{margin:12px 0 22px}
 @media(max-width:900px){.analytics-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){.analytics-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.analytics-card{padding:15px;min-height:95px}.analytics-card strong{font-size:25px}.analytics-lower{grid-template-columns:1fr;gap:12px}.customer-row{align-items:flex-start}}
+
+
+/* Floating WhatsApp contact shortcut */
+.whatsapp-float{position:fixed;right:26px;bottom:25px;z-index:1000;width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:#25D366;color:#fff;box-shadow:0 8px 26px rgba(0,0,0,.24),0 0 0 6px rgba(37,211,102,.13);text-decoration:none;transition:transform .2s ease,box-shadow .2s ease;animation:whatsapp-arrive .55s ease-out both}
+.whatsapp-float svg{width:35px;height:35px;display:block}
+.whatsapp-float:hover{transform:translateY(-4px) scale(1.05);box-shadow:0 12px 30px rgba(0,0,0,.28),0 0 0 8px rgba(37,211,102,.16)}
+.whatsapp-float:focus-visible{outline:3px solid #142b3d;outline-offset:5px}
+.whatsapp-tooltip{position:absolute;right:74px;white-space:nowrap;background:#142b3d;color:#fff;padding:9px 13px;border-radius:7px;font-size:11px;font-weight:700;letter-spacing:.02em;opacity:0;transform:translateX(5px);pointer-events:none;transition:opacity .2s ease,transform .2s ease}
+.whatsapp-float:hover .whatsapp-tooltip,.whatsapp-float:focus-visible .whatsapp-tooltip{opacity:1;transform:translateX(0)}
+@keyframes whatsapp-arrive{from{opacity:0;transform:translateY(14px) scale(.8)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:600px){.whatsapp-float{right:17px;bottom:18px;width:56px;height:56px}.whatsapp-float svg{width:32px;height:32px}.whatsapp-tooltip{display:none}}
+@media(prefers-reduced-motion:reduce){.whatsapp-float{animation:none;transition:none}}
