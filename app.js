@@ -20,7 +20,7 @@ function showAuth(mode='signin'){
   $('authTitle').textContent=mode==='signup'?'Create your account':'Sign in';
   $('showSignIn').classList.toggle('active',mode==='signin');
   $('showSignUp').classList.toggle('active',mode==='signup');
-  $('loginDialog').showModal();
+  if(!$('loginDialog').open) $('loginDialog').showModal();
 }
 $('showSignIn').addEventListener('click',()=>showAuth('signin'));
 $('showSignUp').addEventListener('click',()=>showAuth('signup'));
