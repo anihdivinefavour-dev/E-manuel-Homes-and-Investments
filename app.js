@@ -11,7 +11,19 @@ $('year').textContent = new Date().getFullYear();
 $('menuToggle').addEventListener('click', () => $('mainNav').classList.toggle('open'));
 document.querySelectorAll('#mainNav a').forEach(a => a.addEventListener('click', () => $('mainNav').classList.remove('open')));
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => $(b.dataset.close).close()));
-$('loginOpen').addEventListener('click', () => $('loginDialog').showModal());
+$('loginOpen').addEventListener('click', () => showAuth('signin'));
+$('signupOpen').addEventListener('click', () => showAuth('signup'));
+function showAuth(mode='signin'){
+  $('loginMessage').textContent=''; $('signupMessage').textContent='';
+  $('loginForm').classList.toggle('hidden',mode!=='signin');
+  $('signupForm').classList.toggle('hidden',mode!=='signup');
+  $('authTitle').textContent=mode==='signup'?'Create your account':'Sign in';
+  $('showSignIn').classList.toggle('active',mode==='signin');
+  $('showSignUp').classList.toggle('active',mode==='signup');
+  $('loginDialog').showModal();
+}
+$('showSignIn').addEventListener('click',()=>showAuth('signin'));
+$('showSignUp').addEventListener('click',()=>showAuth('signup'));
 
 const money = (value) => value == null ? 'Price on request' : new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',maximumFractionDigits:0}).format(value);
 const locationText = p => [p.area,p.city,p.state].filter(Boolean).join(', ');
@@ -58,11 +70,28 @@ async function showProperty(id) {
   $('enquiryForm').onsubmit=async e=>{e.preventDefault();const {error}=await supabase.from('enquiries').insert({property_id:p.id,customer_name:$('eName').value,customer_phone:$('ePhone').value,customer_email:$('eEmail').value||null,message:$('eMessage').value});$('detailMessage').textContent=error?'Could not send. Please WhatsApp or call us.':'Thank you. Your enquiry has been sent.';if(!error)e.target.reset();};
   $('inspectionForm').onsubmit=async e=>{e.preventDefault();const {error}=await supabase.from('inspection_requests').insert({property_id:p.id,customer_name:$('iName').value,customer_phone:$('iPhone').value,customer_email:$('iEmail').value||null,preferred_date:$('iDate').value||null,preferred_time:$('iTime').value||null});$('detailMessage').textContent=error?'Could not send. Please WhatsApp or call us.':'Your inspection request has been sent.';if(!error)e.target.reset();};
 }
-$('loginForm').onsubmit=async e=>{e.preventDefault();$('loginMessage').textContent='Signing in…';const {data,error}=await supabase.auth.signInWithPassword({email:$('loginEmail').value,password:$('loginPassword').value});if(error){$('loginMessage').textContent=error.message;return;}currentUser=data.user;await openDashboard();};
-async function openDashboard(){
+$('loginForm').onsubmit=async e=>{
+  e.preventDefault(); $('loginMessage').textContent='Signing in…';
+  const {data,error}=await supabase.auth.signInWithPassword({email:$('loginEmail').value.trim(),password:$('loginPassword').value});
+  if(error){$('loginMessage').textContent=error.message;return;}
+  currentUser=data.user; await routeAuthenticatedUser('loginMessage');
+};
+$('signupForm').onsubmit=async e=>{
+  e.preventDefault(); $('signupMessage').textContent='Creating your account…';
+  const {data,error}=await supabase.auth.signUp({email:$('signupEmail').value.trim(),password:$('signupPassword').value,options:{data:{full_name:$('signupName').value.trim()}}});
+  if(error){$('signupMessage').textContent=error.message;return;}
+  if(data.session&&data.user){currentUser=data.user;await routeAuthenticatedUser('signupMessage');}
+  else{$('signupMessage').textContent='Account created. Check your email to confirm your address, then return here and sign in.';}
+};
+async function routeAuthenticatedUser(messageId){
   const {data:profile,error}=await supabase.from('profiles').select('role,full_name').eq('id',currentUser.id).single();
-  if(error||profile?.role!=='owner'){await supabase.auth.signOut();currentUser=null;$('loginMessage').textContent='This account does not have owner access.';return;}
-  $('loginDialog').close();$('dashboardDialog').showModal();loadOwnerListings();loadOwnerEnquiries();loadOwnerInspections();
+  if(error){$(messageId).textContent='Signed in, but your account profile could not be loaded. Please try again.';return;}
+  if(profile?.role==='owner'){await openDashboard();return;}
+  $(messageId).textContent='You are signed in successfully. Your account does not have owner permissions.';
+}
+async function openDashboard(){
+  $('loginDialog').close(); $('dashboardDialog').showModal();
+  loadOwnerListings(); loadOwnerEnquiries(); loadOwnerInspections();
 }
 supabase.auth.onAuthStateChange((_event,session)=>{currentUser=session?.user||null;});
 $('logoutButton').onclick=async()=>{await supabase.auth.signOut();currentUser=null;$('dashboardDialog').close();};
