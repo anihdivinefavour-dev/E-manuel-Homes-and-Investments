@@ -55,3 +55,21 @@
   .whatsapp-tooltip{display:inline-block!important;font-size:12px!important}
 }
 @media(prefers-reduced-motion:reduce){.whatsapp-float{animation:none!important}}
+
+
+/* Dedicated fixed WhatsApp button — independent of legacy class rules */
+#whatsapp-fixed-contact{
+ position:fixed!important;display:flex!important;visibility:visible!important;opacity:1!important;
+ right:22px!important;bottom:22px!important;top:auto!important;left:auto!important;
+ z-index:2147483647!important;align-items:center!important;justify-content:center!important;gap:11px!important;
+ width:184px!important;min-width:184px!important;height:62px!important;min-height:62px!important;
+ padding:0 18px!important;margin:0!important;box-sizing:border-box!important;
+ border:3px solid #fff!important;border-radius:999px!important;background:#16a34a!important;
+ color:#fff!important;text-decoration:none!important;font:700 14px/1 Arial,sans-serif!important;
+ box-shadow:0 7px 25px rgba(0,0,0,.4),0 0 0 5px rgba(22,163,74,.24)!important;
+ pointer-events:auto!important;transform:none!important;clip:auto!important;overflow:visible!important;
+}
+#whatsapp-fixed-contact svg{display:block!important;visibility:visible!important;opacity:1!important;width:32px!important;height:32px!important;flex:0 0 32px!important}
+#whatsapp-fixed-contact span{display:inline!important;visibility:visible!important;opacity:1!important;color:#fff!important;white-space:nowrap!important}
+#whatsapp-fixed-contact:hover{background:#128c3e!important;transform:translateY(-3px)!important}
+@media(max-width:600px){#whatsapp-fixed-contact{right:12px!important;bottom:12px!important;width:170px!important;min-width:170px!important;height:56px!important;min-height:56px!important;padding:0 14px!important;font-size:13px!important}}
