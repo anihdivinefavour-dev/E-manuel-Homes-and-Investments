@@ -6,6 +6,8 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (id) => document.getElementById(id);
 let currentUser = null;
 let properties = [];
+let ownerAnalytics = null;
+const likedPropertyIds = new Set(JSON.parse(localStorage.getItem('emanuel_liked_properties') || '[]'));
 
 $('year').textContent = new Date().getFullYear();
 $('menuToggle').addEventListener('click', () => $('mainNav').classList.toggle('open'));
@@ -28,6 +30,19 @@ $('showSignUp').addEventListener('click',()=>showAuth('signup'));
 const money = (value) => value == null ? 'Price on request' : new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',maximumFractionDigits:0}).format(value);
 const locationText = p => [p.area,p.city,p.state].filter(Boolean).join(', ');
 const slugify = s => s.toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+
+function getVisitorId(){
+  let id=localStorage.getItem('emanuel_visitor_id');
+  if(!id){id=crypto.randomUUID();localStorage.setItem('emanuel_visitor_id',id);}
+  return id;
+}
+async function recordSiteVisit(){
+  try{
+    const {error}=await supabase.from('site_visits').insert({visitor_id:getVisitorId(),page_path:location.pathname||'/'});
+    if(error) console.warn('Visit tracking unavailable:',error.message);
+  }catch(error){console.warn('Visit tracking unavailable:',error);}
+}
+recordSiteVisit();
 
 async function mediaFor(ids) {
   if (!ids.length) return {};
@@ -53,9 +68,22 @@ function renderProperties() {
   if(!filtered.length){$('propertyGrid').innerHTML='<div class="empty-state">No matching properties yet. Contact us and we will help you find the right option.</div>';return;}
   $('propertyGrid').innerHTML=filtered.map(p=>{
     const cover=p.media.find(m=>m.media_type==='image')?.url;
-    return `<article class="property-card" data-property="${p.id}"><div class="property-image">${cover?`<img src="${cover}" alt="${p.title}" loading="lazy">`:''}<span class="property-tag">${p.listing_type==='sale'?'For sale':p.listing_type}</span></div><div class="property-info"><h3>${escapeHtml(p.title)}</h3><div class="property-location">⌖ ${escapeHtml(locationText(p)||'Enugu, Nigeria')}</div><div class="property-bottom"><strong class="property-price">${money(p.price)}</strong><span class="property-type">${p.property_type}</span></div></div></article>`;
+    return `<article class="property-card" data-property="${p.id}"><div class="property-image">${cover?`<img src="${cover}" alt="${p.title}" loading="lazy">`:''}<span class="property-tag">${p.listing_type==='sale'?'For sale':p.listing_type}</span><button class="property-like ${likedPropertyIds.has(p.id)?'is-liked':''}" data-like="${p.id}" aria-label="Like ${escapeHtml(p.title)}">♥</button></div><div class="property-info"><h3>${escapeHtml(p.title)}</h3><div class="property-location">⌖ ${escapeHtml(locationText(p)||'Enugu, Nigeria')}</div><div class="property-bottom"><strong class="property-price">${money(p.price)}</strong><span class="property-type">${p.property_type}</span></div></div></article>`;
   }).join('');
   document.querySelectorAll('[data-property]').forEach(card=>card.addEventListener('click',()=>showProperty(card.dataset.property)));
+  document.querySelectorAll('[data-like]').forEach(button=>button.addEventListener('click',async e=>{
+    e.stopPropagation(); await likeProperty(button.dataset.like,button);
+  }));
+}
+async function likeProperty(propertyId,button){
+  if(likedPropertyIds.has(propertyId)){button.classList.add('is-liked');button.title='You already liked this property';return;}
+  button.disabled=true;
+  const {error}=await supabase.from('property_likes').insert({property_id:propertyId,visitor_id:getVisitorId()});
+  button.disabled=false;
+  if(error&&error.code!=='23505'){alert('Your like could not be saved. Please try again.');return;}
+  likedPropertyIds.add(propertyId);
+  localStorage.setItem('emanuel_liked_properties',JSON.stringify([...likedPropertyIds]));
+  button.classList.add('is-liked');button.title='You liked this property';
 }
 function escapeHtml(v=''){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 $('searchForm').addEventListener('submit',e=>{e.preventDefault();renderProperties();$('properties').scrollIntoView({behavior:'smooth'});});
@@ -91,11 +119,30 @@ async function routeAuthenticatedUser(messageId){
 }
 async function openDashboard(){
   $('loginDialog').close(); $('dashboardDialog').showModal();
-  loadOwnerListings(); loadOwnerEnquiries(); loadOwnerInspections();
+  loadOwnerAnalytics(); loadOwnerListings(); loadOwnerEnquiries(); loadOwnerInspections();
 }
 supabase.auth.onAuthStateChange((_event,session)=>{currentUser=session?.user||null;});
 $('logoutButton').onclick=async()=>{await supabase.auth.signOut();currentUser=null;$('dashboardDialog').close();};
-document.querySelectorAll('[data-tab]').forEach(btn=>btn.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===btn));['listings','enquiries','inspections'].forEach(name=>$('dashboard'+name[0].toUpperCase()+name.slice(1)).classList.toggle('hidden',name!==btn.dataset.tab));});
+document.querySelectorAll('[data-tab]').forEach(btn=>btn.onclick=()=>{
+  document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===btn));
+  ['overview','listings','enquiries','inspections','customers'].forEach(name=>$('dashboard'+name[0].toUpperCase()+name.slice(1)).classList.toggle('hidden',name!==btn.dataset.tab));
+  if(btn.dataset.tab==='overview'||btn.dataset.tab==='customers')loadOwnerAnalytics();
+});
+async function loadOwnerAnalytics(){
+  ['metricCustomers','metricVisits','metricVisitors','metricLikes','metricUsers'].forEach(id=>$(id).textContent='…');
+  const {data,error}=await supabase.rpc('get_owner_dashboard_analytics');
+  if(error){$('propertyLikeStats').innerHTML='<p>Analytics could not be loaded. '+escapeHtml(error.message)+'</p>';return;}
+  ownerAnalytics=data;
+  $('metricCustomers').textContent=Number(data.customer_count||0).toLocaleString();
+  $('metricVisits').textContent=Number(data.total_visits||0).toLocaleString();
+  $('metricVisitors').textContent=Number(data.unique_visitors||0).toLocaleString();
+  $('metricLikes').textContent=Number(data.total_likes||0).toLocaleString();
+  $('metricUsers').textContent=Number(data.total_users||0).toLocaleString();
+  const liked=data.property_likes||[];
+  $('propertyLikeStats').innerHTML=liked.length?liked.map(x=>'<div class="analytics-like-row"><span>'+escapeHtml(x.title||'Property')+'</span><strong>'+Number(x.likes).toLocaleString()+' ♥</strong></div>').join(''):'<p>No property likes recorded yet.</p>';
+  const customers=(data.users||[]).filter(x=>x.role==='customer');
+  $('ownerCustomers').innerHTML=customers.length?customers.map(u=>'<div class="owner-row customer-row"><div><strong>'+escapeHtml(u.full_name||'Unnamed customer')+'</strong><small>'+escapeHtml(u.email||'No email')+' · '+escapeHtml(u.phone||'No phone')+'</small></div><small>Joined '+(u.created_at?new Date(u.created_at).toLocaleDateString():'—')+'</small></div>').join(''):'<p>No customer accounts registered yet.</p>';
+}
 async function loadOwnerListings(){const {data}=await supabase.from('properties').select('*').order('created_at',{ascending:false});$('ownerListings').innerHTML=(data||[]).map(p=>`<div class="owner-row"><div><strong>${escapeHtml(p.title)}</strong><small>${escapeHtml(locationText(p))} · ${p.status} · ${money(p.price)}</small></div><div><button data-edit="${p.id}">Edit</button> <button data-delete="${p.id}">Delete</button></div></div>`).join('')||'<p>No properties added yet.</p>';document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editProperty(data.find(p=>p.id===b.dataset.edit)));document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>deleteProperty(b.dataset.delete));}
 function editProperty(p){$('propertyForm').classList.remove('hidden');$('propertyFormTitle').textContent='Edit property';$('editPropertyId').value=p.id;$('pTitle').value=p.title;$('pType').value=p.property_type;$('pListing').value=p.listing_type;$('pPrice').value=p.price||'';$('pState').value=p.state||'Enugu';$('pCity').value=p.city||'';$('pArea').value=p.area||'';$('pAddress').value=p.address||'';$('pSize').value=p.land_size||'';$('pStatus').value=p.status;$('pDescription').value=p.description||'';}
 async function deleteProperty(id){if(!confirm('Delete this property and its media records?'))return;const {error}=await supabase.from('properties').delete().eq('id',id);if(error)alert(error.message);else loadOwnerListings();}
