@@ -187,3 +187,29 @@
   }
   #whatsapp-fixed-contact svg{width:27px!important;height:27px!important;flex-basis:27px!important}
 }
+
+/* Dark premium management workspace */
+.dashboard-modal{background:#0b1220;color:#edf0f5;border:1px solid #344052;border-radius:16px;box-shadow:0 30px 100px #0009}
+.dashboard-modal::backdrop{background:rgba(3,7,14,.88);backdrop-filter:blur(9px)}
+.dashboard-modal .modal-close{color:#b9c2cf}
+.dashboard-modal .dashboard-head h2,.dashboard-modal h3{color:#f4f0e8}
+.dashboard-modal .dashboard-head{border-bottom:1px solid #263347;padding-bottom:20px}
+.dashboard-modal .dashboard-tabs{border-color:#263347;overflow-x:auto;scrollbar-width:thin}
+.dashboard-modal .dashboard-tabs button{color:#aeb8c7;white-space:nowrap}
+.dashboard-modal .dashboard-tabs button.active{color:#e5c58b;border-bottom-color:#c9a76a}
+.dashboard-modal .analytics-card,.dashboard-modal .property-form{background:#121d2e;border:1px solid #29384d;color:#edf0f5;border-radius:10px}
+.dashboard-modal .analytics-card span,.dashboard-modal .analytics-note,.dashboard-modal .owner-row small{color:#aab5c4}
+.dashboard-modal .analytics-card strong{color:#e4c58d}
+.dashboard-modal .owner-row{border-color:#29384d}
+.dashboard-modal .owner-row button,.dashboard-modal select,.dashboard-modal input,.dashboard-modal textarea{background:#0d1726;color:#edf0f5;border:1px solid #34445b;border-radius:6px}
+.dashboard-modal .owner-row button:hover{border-color:#c9a76a;color:#e4c58d}
+.dashboard-modal label{color:#c5ced9}
+.dashboard-modal .btn-dark{background:#c9a76a;color:#101827}
+.dashboard-modal .btn-outline-dark{background:transparent;border-color:#68768a;color:#e4eaf2}
+.dashboard-modal .btn-gold{background:#c9a76a;color:#101827}
+.dashboard-modal .form-message{color:#e4c58d}
+.dashboard-modal .payment-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0}
+.dashboard-modal .status-pill{font-size:10px;color:#e4c58d;border:1px solid #806b48;padding:7px 10px;border-radius:99px}
+.dashboard-modal .payment-row{align-items:center}
+.dashboard-modal .payment-row select{min-width:125px;padding:9px}
+@media(max-width:600px){.dashboard-modal .payment-summary{grid-template-columns:1fr}.dashboard-modal .dashboard-head{gap:12px}.dashboard-modal .dashboard-head h2{font-size:26px}}
