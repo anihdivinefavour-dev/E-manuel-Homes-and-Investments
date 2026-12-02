@@ -201,8 +201,12 @@ $('agentForm').onsubmit=async e=>{
   $('agentMessage').textContent='Invitation sent to '+data.agent.email+'. The agent can set their password from the email link.';
   $('agentForm').reset();await loadAgentProfiles();
 };
-function setPaymentPropertyOptions(){
-  const options=properties.map(p=>'<option value="'+p.id+'">'+escapeHtml(p.title)+' — '+escapeHtml(locationText(p))+'</option>').join('');
+let dashboardProperties=[];
+async function setPaymentPropertyOptions(){
+  const {data,error}=await supabase.from('properties').select('id,title,area,city,state').order('title');
+  if(error){$('payProperty').innerHTML='<option value="">Property list unavailable</option>';return;}
+  dashboardProperties=data||[];
+  const options=dashboardProperties.map(p=>'<option value="'+p.id+'">'+escapeHtml(p.title)+' — '+escapeHtml([p.area,p.city,p.state].filter(Boolean).join(', '))+'</option>').join('');
   $('payProperty').innerHTML=(currentRole==='owner'?'<option value="">General / no property</option>':'<option value="">Select an assigned property</option>')+options;
 }
 async function loadPayments(){
@@ -214,7 +218,7 @@ async function loadPayments(){
   $('paymentReceivedTotal').textContent=money(received);$('paymentPendingTotal').textContent=money(pending);
   $('paymentHistory').innerHTML=rows.length?rows.map(p=>`<div class="owner-row payment-row"><div><strong>${escapeHtml(p.customer_name)} · ${money(p.amount)}</strong><small>${escapeHtml(p.properties?.title||'General payment')} · ${escapeHtml(p.payment_type.replace('_',' '))} · ${escapeHtml(p.payment_method.replace('_',' '))} · ${new Date(p.received_on+'T00:00:00').toLocaleDateString()} · ${escapeHtml(p.reference||'No reference')}</small></div><select data-payment-status="${p.id}"><option value="received" ${p.status==='received'?'selected':''}>Received</option><option value="pending" ${p.status==='pending'?'selected':''}>Pending</option><option value="reversed" ${p.status==='reversed'?'selected':''}>Reversed</option></select></div>`).join(''):'<p>No payment records yet.</p>';
   document.querySelectorAll('[data-payment-status]').forEach(s=>s.onchange=async()=>{const {error}=await supabase.from('payments').update({status:s.value,updated_at:new Date().toISOString()}).eq('id',s.dataset.paymentStatus);if(error)alert(error.message);else loadPayments();});
-  setPaymentPropertyOptions();
+  await setPaymentPropertyOptions();
 }
 $('payDate').value=new Date().toISOString().slice(0,10);
 $('paymentForm').onsubmit=async e=>{
