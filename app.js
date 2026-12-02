@@ -5,6 +5,8 @@ const SUPABASE_KEY = 'sb_publishable_HG26_n25VNlGbB4sN34lDg_AymJuO5v';
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (id) => document.getElementById(id);
 let currentUser = null;
+let currentRole = 'customer';
+let agentProfiles = [];
 let properties = [];
 let ownerAnalytics = null;
 const likedPropertyIds = new Set(JSON.parse(localStorage.getItem('emanuel_liked_properties') || '[]'));
@@ -114,19 +116,33 @@ $('signupForm').onsubmit=async e=>{
 async function routeAuthenticatedUser(messageId){
   const {data:profile,error}=await supabase.from('profiles').select('role,full_name').eq('id',currentUser.id).single();
   if(error){$(messageId).textContent='Signed in, but your account profile could not be loaded. Please try again.';return;}
-  if(profile?.role==='owner'){await openDashboard();return;}
-  $(messageId).textContent='You are signed in successfully. Your account does not have owner permissions.';
+  if(profile?.role==='owner'||profile?.role==='agent'){currentRole=profile.role;await openDashboard(profile);return;}
+  $(messageId).textContent='You are signed in successfully. This account is a customer account and does not have dashboard access.';
 }
-async function openDashboard(){
-  $('loginDialog').close(); $('dashboardDialog').showModal();
-  loadOwnerAnalytics(); loadOwnerListings(); loadOwnerEnquiries(); loadOwnerInspections();
+async function openDashboard(profile){
+  $('loginDialog').close();
+  $('dashboardDialog').showModal();
+  const isOwner=currentRole==='owner';
+  $('dashboardTitle').textContent=isOwner?'Owner dashboard':'Agent workspace';
+  $('agentsTab').classList.toggle('hidden',!isOwner);
+  $('customersTab').classList.toggle('hidden',!isOwner);
+  $('overviewTab').classList.toggle('hidden',!isOwner);
+  $('assignAgentField').classList.toggle('hidden',!isOwner);
+  if(isOwner){await loadAgentProfiles();loadOwnerAnalytics();}
+  loadOwnerListings();loadOwnerEnquiries();loadOwnerInspections();loadPayments();
+  if(!isOwner)document.querySelector('[data-tab="listings"]').click();
 }
 supabase.auth.onAuthStateChange((_event,session)=>{currentUser=session?.user||null;});
 $('logoutButton').onclick=async()=>{await supabase.auth.signOut();currentUser=null;$('dashboardDialog').close();};
 document.querySelectorAll('[data-tab]').forEach(btn=>btn.onclick=()=>{
   document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===btn));
-  ['overview','listings','enquiries','inspections','customers'].forEach(name=>$('dashboard'+name[0].toUpperCase()+name.slice(1)).classList.toggle('hidden',name!==btn.dataset.tab));
+  ['overview','listings','enquiries','inspections','customers','payments','agents'].forEach(name=>$('dashboard'+name[0].toUpperCase()+name.slice(1)).classList.toggle('hidden',name!==btn.dataset.tab));
   if(btn.dataset.tab==='overview'||btn.dataset.tab==='customers')loadOwnerAnalytics();
+  if(btn.dataset.tab==='listings')loadOwnerListings();
+  if(btn.dataset.tab==='enquiries')loadOwnerEnquiries();
+  if(btn.dataset.tab==='inspections')loadOwnerInspections();
+  if(btn.dataset.tab==='payments')loadPayments();
+  if(btn.dataset.tab==='agents')loadAgentProfiles();
 });
 async function loadOwnerAnalytics(){
   ['metricCustomers','metricVisits','metricVisitors','metricLikes','metricUsers'].forEach(id=>$(id).textContent='…');
@@ -143,12 +159,72 @@ async function loadOwnerAnalytics(){
   const customers=(data.users||[]).filter(x=>x.role==='customer');
   $('ownerCustomers').innerHTML=customers.length?customers.map(u=>'<div class="owner-row customer-row"><div><strong>'+escapeHtml(u.full_name||'Unnamed customer')+'</strong><small>'+escapeHtml(u.email||'No email')+' · '+escapeHtml(u.phone||'No phone')+'</small></div><small>Joined '+(u.created_at?new Date(u.created_at).toLocaleDateString():'—')+'</small></div>').join(''):'<p>No customer accounts registered yet.</p>';
 }
-async function loadOwnerListings(){const {data}=await supabase.from('properties').select('*').order('created_at',{ascending:false});$('ownerListings').innerHTML=(data||[]).map(p=>`<div class="owner-row"><div><strong>${escapeHtml(p.title)}</strong><small>${escapeHtml(locationText(p))} · ${p.status} · ${money(p.price)}</small></div><div><button data-edit="${p.id}">Edit</button> <button data-delete="${p.id}">Delete</button></div></div>`).join('')||'<p>No properties added yet.</p>';document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editProperty(data.find(p=>p.id===b.dataset.edit)));document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>deleteProperty(b.dataset.delete));}
-function editProperty(p){$('propertyForm').classList.remove('hidden');$('propertyFormTitle').textContent='Edit property';$('editPropertyId').value=p.id;$('pTitle').value=p.title;$('pType').value=p.property_type;$('pListing').value=p.listing_type;$('pPrice').value=p.price||'';$('pState').value=p.state||'Enugu';$('pCity').value=p.city||'';$('pArea').value=p.area||'';$('pAddress').value=p.address||'';$('pSize').value=p.land_size||'';$('pStatus').value=p.status;$('pDescription').value=p.description||'';}
+async function loadOwnerListings(){
+  const {data,error}=await supabase.from('properties').select('*').order('created_at',{ascending:false});
+  if(error){$('ownerListings').innerHTML='<p>Could not load listings: '+escapeHtml(error.message)+'</p>';return;}
+  const rows=data||[];
+  $('ownerListings').innerHTML=rows.map(p=>{const agent=agentProfiles.find(a=>a.id===p.assigned_agent_id);return `<div class="owner-row"><div><strong>${escapeHtml(p.title)}</strong><small>${escapeHtml(locationText(p))} · ${p.status} · ${money(p.price)}${p.assigned_agent_id?' · Agent: '+escapeHtml(agent?.full_name||'Assigned agent'):''}</small></div><div><button data-edit="${p.id}">Edit</button> <button data-delete="${p.id}">Delete</button></div></div>`;}).join('')||'<p>No properties added yet.</p>';
+  document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editProperty(rows.find(p=>p.id===b.dataset.edit)));
+  document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>deleteProperty(b.dataset.delete));
+}
+function editProperty(p){$('propertyForm').classList.remove('hidden');$('propertyFormTitle').textContent='Edit property';$('editPropertyId').value=p.id;$('pTitle').value=p.title;$('pType').value=p.property_type;$('pListing').value=p.listing_type;$('pPrice').value=p.price||'';$('pState').value=p.state||'Enugu';$('pCity').value=p.city||'';$('pArea').value=p.area||'';$('pAddress').value=p.address||'';$('pSize').value=p.land_size||'';$('pStatus').value=p.status;$('pDescription').value=p.description||'';$('pAssignedAgent').value=p.assigned_agent_id||'';}
 async function deleteProperty(id){if(!confirm('Delete this property and its media records?'))return;const {error}=await supabase.from('properties').delete().eq('id',id);if(error)alert(error.message);else loadOwnerListings();}
-$('newPropertyButton').onclick=()=>{$('propertyForm').classList.remove('hidden');$('propertyForm').reset();$('pState').value='Enugu';$('editPropertyId').value='';$('propertyFormTitle').textContent='Add a property';};
+$('newPropertyButton').onclick=()=>{$('propertyForm').classList.remove('hidden');$('propertyForm').reset();$('pState').value='Enugu';$('pAssignedAgent').value='';$('editPropertyId').value='';$('propertyFormTitle').textContent='Add a property';};
 $('cancelProperty').onclick=()=>$('propertyForm').classList.add('hidden');
-$('propertyForm').onsubmit=async e=>{e.preventDefault();$('propertyMessage').textContent='Saving…';const id=$('editPropertyId').value;const payload={title:$('pTitle').value,slug:slugify($('pTitle').value)+'-'+Math.random().toString(36).slice(2,7),property_type:$('pType').value,listing_type:$('pListing').value,price:$('pPrice').value?Number($('pPrice').value):null,state:$('pState').value||'Enugu',city:$('pCity').value||null,area:$('pArea').value||null,address:$('pAddress').value||null,land_size:$('pSize').value||null,status:$('pStatus').value,description:$('pDescription').value||null,created_by:currentUser.id,updated_at:new Date().toISOString()};let result=id?await supabase.from('properties').update(payload).eq('id',id).select().single():await supabase.from('properties').insert(payload).select().single();if(result.error){$('propertyMessage').textContent=result.error.message;return;}const propertyId=result.data.id;const files=[...$('pMedia').files];for(const file of files){const path=`${propertyId}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,'-')}`;const upload=await supabase.storage.from('property-media').upload(path,file,{upsert:false,contentType:file.type});if(!upload.error){await supabase.from('property_media').insert({property_id:propertyId,media_type:file.type.startsWith('video/')?'video':'image',storage_path:path,alt_text:file.name});}}$('propertyMessage').textContent='Property saved.';$('propertyForm').classList.add('hidden');$('propertyForm').reset();await loadOwnerListings();await loadProperties();};
+$('propertyForm').onsubmit=async e=>{
+  e.preventDefault();$('propertyMessage').textContent='Saving…';
+  const id=$('editPropertyId').value;
+  const payload={title:$('pTitle').value,slug:slugify($('pTitle').value)+'-'+Math.random().toString(36).slice(2,7),property_type:$('pType').value,listing_type:$('pListing').value,price:$('pPrice').value?Number($('pPrice').value):null,state:$('pState').value||'Enugu',city:$('pCity').value||null,area:$('pArea').value||null,address:$('pAddress').value||null,land_size:$('pSize').value||null,status:$('pStatus').value,description:$('pDescription').value||null,updated_at:new Date().toISOString()};
+  if(!id)payload.created_by=currentUser.id;
+  if(currentRole==='owner')payload.assigned_agent_id=$('pAssignedAgent').value||null;
+  else payload.assigned_agent_id=currentUser.id;
+  const result=id?await supabase.from('properties').update(payload).eq('id',id).select().single():await supabase.from('properties').insert(payload).select().single();
+  if(result.error){$('propertyMessage').textContent=result.error.message;return;}
+  const propertyId=result.data.id;
+  for(const file of [...$('pMedia').files]){const path=`${propertyId}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,'-')}`;const upload=await supabase.storage.from('property-media').upload(path,file,{upsert:false,contentType:file.type});if(!upload.error){await supabase.from('property_media').insert({property_id:propertyId,media_type:file.type.startsWith('video/')?'video':'image',storage_path:path,alt_text:file.name});}}
+  $('propertyMessage').textContent='Property saved.';$('propertyForm').classList.add('hidden');$('propertyForm').reset();await loadOwnerListings();await loadProperties();
+};
 async function loadOwnerEnquiries(){const {data}=await supabase.from('enquiries').select('*,properties(title)').order('created_at',{ascending:false});$('ownerEnquiries').innerHTML=(data||[]).map(x=>`<div class="owner-row"><div><strong>${escapeHtml(x.customer_name)} · ${escapeHtml(x.customer_phone)}</strong><small>${escapeHtml(x.properties?.title||'General enquiry')} · ${escapeHtml(x.message||'')} · ${new Date(x.created_at).toLocaleString()}</small></div><select data-enquiry-status="${x.id}"><option value="new" ${x.status==='new'?'selected':''}>New</option><option value="contacted" ${x.status==='contacted'?'selected':''}>Contacted</option><option value="closed" ${x.status==='closed'?'selected':''}>Closed</option></select></div>`).join('')||'<p>No enquiries yet.</p>';document.querySelectorAll('[data-enquiry-status]').forEach(s=>s.onchange=async()=>{await supabase.from('enquiries').update({status:s.value}).eq('id',s.dataset.enquiryStatus);});}
 async function loadOwnerInspections(){const {data}=await supabase.from('inspection_requests').select('*,properties(title)').order('created_at',{ascending:false});$('ownerInspections').innerHTML=(data||[]).map(x=>`<div class="owner-row"><div><strong>${escapeHtml(x.customer_name)} · ${escapeHtml(x.customer_phone)}</strong><small>${escapeHtml(x.properties?.title||'Property')} · ${escapeHtml(x.preferred_date||'Date not set')} ${escapeHtml(x.preferred_time||'')}</small></div><select data-inspection-status="${x.id}"><option value="pending" ${x.status==='pending'?'selected':''}>Pending</option><option value="confirmed" ${x.status==='confirmed'?'selected':''}>Confirmed</option><option value="completed" ${x.status==='completed'?'selected':''}>Completed</option><option value="cancelled" ${x.status==='cancelled'?'selected':''}>Cancelled</option></select></div>`).join('')||'<p>No inspection requests yet.</p>';document.querySelectorAll('[data-inspection-status]').forEach(s=>s.onchange=async()=>{await supabase.from('inspection_requests').update({status:s.value}).eq('id',s.dataset.inspectionStatus);});}
+async function loadAgentProfiles(){
+  if(currentRole!=='owner')return;
+  const {data,error}=await supabase.from('profiles').select('id,full_name,email,phone,created_at').eq('role','agent').order('created_at',{ascending:false});
+  if(error){$('agentList').innerHTML='<p>Could not load agents: '+escapeHtml(error.message)+'</p>';return;}
+  agentProfiles=data||[];
+  $('agentList').innerHTML=agentProfiles.length?agentProfiles.map(a=>`<div class="owner-row"><div><strong>${escapeHtml(a.full_name||'Agent')}</strong><small>${escapeHtml(a.email||'No email')} · ${escapeHtml(a.phone||'No phone')} · Joined ${new Date(a.created_at).toLocaleDateString()}</small></div><span class="status-pill">Agent account</span></div>`).join(''):'<p>No agents have been invited yet.</p>';
+  $('pAssignedAgent').innerHTML='<option value="">Unassigned</option>'+agentProfiles.map(a=>'<option value="'+a.id+'">'+escapeHtml(a.full_name||a.email||'Agent')+'</option>').join('');
+}
+$('agentForm').onsubmit=async e=>{
+  e.preventDefault();$('agentMessage').textContent='Sending invitation…';
+  const {data,error}=await supabase.functions.invoke('invite-agent',{body:{full_name:$('agentName').value.trim(),email:$('agentEmail').value.trim(),phone:$('agentPhone').value.trim()}});
+  if(error||data?.error){$('agentMessage').textContent=data?.error||error.message||'Invitation failed.';return;}
+  $('agentMessage').textContent='Invitation sent to '+data.agent.email+'. The agent can set their password from the email link.';
+  $('agentForm').reset();await loadAgentProfiles();
+};
+function setPaymentPropertyOptions(){
+  const options=properties.map(p=>'<option value="'+p.id+'">'+escapeHtml(p.title)+' — '+escapeHtml(locationText(p))+'</option>').join('');
+  $('payProperty').innerHTML=(currentRole==='owner'?'<option value="">General / no property</option>':'<option value="">Select an assigned property</option>')+options;
+}
+async function loadPayments(){
+  const {data,error}=await supabase.from('payments').select('*,properties(title)').order('received_on',{ascending:false}).order('created_at',{ascending:false});
+  if(error){$('paymentHistory').innerHTML='<p>Payment records could not be loaded: '+escapeHtml(error.message)+'</p>';return;}
+  const rows=data||[];
+  const received=rows.filter(p=>p.status==='received').reduce((sum,p)=>sum+Number(p.amount||0),0);
+  const pending=rows.filter(p=>p.status==='pending').reduce((sum,p)=>sum+Number(p.amount||0),0);
+  $('paymentReceivedTotal').textContent=money(received);$('paymentPendingTotal').textContent=money(pending);
+  $('paymentHistory').innerHTML=rows.length?rows.map(p=>`<div class="owner-row payment-row"><div><strong>${escapeHtml(p.customer_name)} · ${money(p.amount)}</strong><small>${escapeHtml(p.properties?.title||'General payment')} · ${escapeHtml(p.payment_type.replace('_',' '))} · ${escapeHtml(p.payment_method.replace('_',' '))} · ${new Date(p.received_on+'T00:00:00').toLocaleDateString()} · ${escapeHtml(p.reference||'No reference')}</small></div><select data-payment-status="${p.id}"><option value="received" ${p.status==='received'?'selected':''}>Received</option><option value="pending" ${p.status==='pending'?'selected':''}>Pending</option><option value="reversed" ${p.status==='reversed'?'selected':''}>Reversed</option></select></div>`).join(''):'<p>No payment records yet.</p>';
+  document.querySelectorAll('[data-payment-status]').forEach(s=>s.onchange=async()=>{const {error}=await supabase.from('payments').update({status:s.value,updated_at:new Date().toISOString()}).eq('id',s.dataset.paymentStatus);if(error)alert(error.message);else loadPayments();});
+  setPaymentPropertyOptions();
+}
+$('payDate').value=new Date().toISOString().slice(0,10);
+$('paymentForm').onsubmit=async e=>{
+  e.preventDefault();$('paymentMessage').textContent='Saving payment record…';
+  const propertyId=$('payProperty').value||null;
+  if(currentRole==='agent'&&!propertyId){$('paymentMessage').textContent='Agents must select one of their assigned properties.';return;}
+  const payload={customer_name:$('payCustomer').value.trim(),customer_phone:$('payPhone').value.trim()||null,property_id:propertyId,amount:Number($('payAmount').value),payment_type:$('payType').value,payment_method:$('payMethod').value,received_on:$('payDate').value,reference:$('payReference').value.trim()||null,notes:$('payNotes').value.trim()||null,status:$('payStatus').value,recorded_by:currentUser.id};
+  const {error}=await supabase.from('payments').insert(payload);
+  if(error){$('paymentMessage').textContent=error.message;return;}
+  $('paymentMessage').textContent='Payment record saved.';$('paymentForm').reset();$('payDate').value=new Date().toISOString().slice(0,10);await loadPayments();
+};
+
 loadProperties();
