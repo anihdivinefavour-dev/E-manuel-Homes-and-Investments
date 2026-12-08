@@ -30,7 +30,7 @@ $('showSignIn').addEventListener('click',()=>showAuth('signin'));
 $('showSignUp').addEventListener('click',()=>showAuth('signup'));
 
 const money = (value) => value == null ? 'Price on request' : new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',maximumFractionDigits:0}).format(value);
-const locationText = p => [p.area,p.city,p.state].filter(Boolean).join(', ');
+const locationText = p => [p.area,p.state].filter(Boolean).join(', ');
 const slugify = s => s.toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 
 function getVisitorId(){
@@ -96,9 +96,7 @@ async function showProperty(id) {
     ? `<div class="property-detail-media property-detail-video"><video controls playsinline preload="metadata" aria-label="${escapeHtml(p.title)} property walkthrough video ${index+1}"><source src="${item.url}"></video><span class="media-label">Property video</span></div>`
     : `<div class="property-detail-media"><img src="${item.url}" alt="${escapeHtml(item.alt_text||p.title)}" loading="lazy"></div>`).join('')
     : '<div class="property-image"></div>';
-  const mapLocation=[p.address,locationText(p)].filter(Boolean).join(', ');
-  const mapLink=mapLocation?`<a class="text-link property-map-link" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapLocation)}" target="_blank" rel="noopener noreferrer">View location on Google Maps ↗</a>`:'';
-  $('propertyDetails').innerHTML=`<div class="detail-layout"><div class="property-detail-gallery">${gallery}</div><div><p class="eyebrow">${escapeHtml(p.property_type)} • ${escapeHtml(p.listing_type)}</p><h2>${escapeHtml(p.title)}</h2><p>⌖ ${escapeHtml([p.address,locationText(p)].filter(Boolean).join(', ')||'Location available on request')}</p>${mapLink}<div class="detail-price">${money(p.price)}</div><p>${escapeHtml(p.description||'Contact us for more information about this property.')}</p><p>${p.land_size?'Land / floor area: '+escapeHtml(p.land_size):''}</p><div class="detail-actions"><button class="btn btn-dark" id="enquireButton">Make an enquiry</button><button class="btn btn-outline-dark" id="inspectionButton">Request inspection</button></div><p class="form-message" id="detailMessage"></p><form id="enquiryForm" class="hidden"><label>Your name<input id="eName" required></label><label>Phone number<input id="ePhone" required></label><label>Email (optional)<input id="eEmail" type="email"></label><label>Message<textarea id="eMessage" rows="3"></textarea></label><button class="btn btn-gold">Send enquiry</button></form><form id="inspectionForm" class="hidden"><label>Your name<input id="iName" required></label><label>Phone number<input id="iPhone" required></label><label>Email (optional)<input id="iEmail" type="email"></label><label>Preferred date<input id="iDate" type="date"></label><label>Preferred time<input id="iTime" placeholder="e.g. 10:00 AM"></label><button class="btn btn-gold">Request inspection</button></form></div></div>`;
+  $('propertyDetails').innerHTML=`<div class="detail-layout"><div class="property-detail-gallery">${gallery}</div><div><p class="eyebrow">${escapeHtml(p.property_type)} • ${escapeHtml(p.listing_type)}</p><h2>${escapeHtml(p.title)}</h2><p>⌖ ${escapeHtml(locationText(p)||'Location available on request')}</p><div class="detail-price">${money(p.price)}</div><p>${escapeHtml(p.description||'Contact us for more information about this property.')}</p><p>${p.land_size?'Land / floor area: '+escapeHtml(p.land_size):''}</p><div class="detail-actions"><button class="btn btn-dark" id="enquireButton">Make an enquiry</button><button class="btn btn-outline-dark" id="inspectionButton">Request inspection</button></div><p class="form-message" id="detailMessage"></p><form id="enquiryForm" class="hidden"><label>Your name<input id="eName" required></label><label>Phone number<input id="ePhone" required></label><label>Email (optional)<input id="eEmail" type="email"></label><label>Message<textarea id="eMessage" rows="3"></textarea></label><button class="btn btn-gold">Send enquiry</button></form><form id="inspectionForm" class="hidden"><label>Your name<input id="iName" required></label><label>Phone number<input id="iPhone" required></label><label>Email (optional)<input id="iEmail" type="email"></label><label>Preferred date<input id="iDate" type="date"></label><label>Preferred time<input id="iTime" placeholder="e.g. 10:00 AM"></label><button class="btn btn-gold">Request inspection</button></form></div></div>`;
   $('propertyDialog').showModal();
   $('enquireButton').onclick=()=>{$('enquiryForm').classList.remove('hidden');$('inspectionForm').classList.add('hidden');};
   $('inspectionButton').onclick=()=>{$('inspectionForm').classList.remove('hidden');$('enquiryForm').classList.add('hidden');};
@@ -174,14 +172,14 @@ async function loadOwnerListings(){
   document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editProperty(rows.find(p=>p.id===b.dataset.edit)));
   document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>deleteProperty(b.dataset.delete));
 }
-function editProperty(p){$('propertyForm').classList.remove('hidden');$('propertyFormTitle').textContent='Edit property';$('editPropertyId').value=p.id;$('pTitle').value=p.title;$('pType').value=p.property_type;$('pListing').value=p.listing_type;$('pPrice').value=p.price||'';$('pState').value=p.state||'Enugu';$('pCity').value=p.city||'';$('pArea').value=p.area||'';$('pAddress').value=p.address||'';$('pSize').value=p.land_size||'';$('pStatus').value=p.status;$('pDescription').value=p.description||'';$('pAssignedAgent').value=p.assigned_agent_id||'';}
+function editProperty(p){$('propertyForm').classList.remove('hidden');$('propertyFormTitle').textContent='Edit property';$('editPropertyId').value=p.id;$('pTitle').value=p.title;$('pType').value=p.property_type;$('pListing').value=p.listing_type;$('pPrice').value=p.price||'';$('pState').value=p.state||'Enugu';$('pArea').value=p.area||'';$('pSize').value=p.land_size||'';$('pStatus').value=p.status;$('pDescription').value=p.description||'';$('pAssignedAgent').value=p.assigned_agent_id||'';}
 async function deleteProperty(id){if(!confirm('Delete this property and its media records?'))return;const {error}=await supabase.from('properties').delete().eq('id',id);if(error)alert(error.message);else loadOwnerListings();}
 $('newPropertyButton').onclick=()=>{$('propertyForm').classList.remove('hidden');$('propertyForm').reset();$('pState').value='Enugu';$('pAssignedAgent').value='';$('editPropertyId').value='';$('propertyFormTitle').textContent='Add a property';};
 $('cancelProperty').onclick=()=>$('propertyForm').classList.add('hidden');
 $('propertyForm').onsubmit=async e=>{
   e.preventDefault();$('propertyMessage').textContent='Saving…';
   const id=$('editPropertyId').value;
-  const payload={title:$('pTitle').value,slug:slugify($('pTitle').value)+'-'+Math.random().toString(36).slice(2,7),property_type:$('pType').value,listing_type:$('pListing').value,price:$('pPrice').value?Number($('pPrice').value):null,state:$('pState').value||'Enugu',city:$('pCity').value||null,area:$('pArea').value||null,address:$('pAddress').value||null,land_size:$('pSize').value||null,status:$('pStatus').value,description:$('pDescription').value||null,updated_at:new Date().toISOString()};
+  const payload={title:$('pTitle').value,slug:slugify($('pTitle').value)+'-'+Math.random().toString(36).slice(2,7),property_type:$('pType').value,listing_type:$('pListing').value,price:$('pPrice').value?Number($('pPrice').value):null,state:$('pState').value||'Enugu',city:null,area:$('pArea').value||null,address:null,land_size:$('pSize').value||null,status:$('pStatus').value,description:$('pDescription').value||null,updated_at:new Date().toISOString()};
   if(!id)payload.created_by=currentUser.id;
   if(currentRole==='owner')payload.assigned_agent_id=$('pAssignedAgent').value||null;
   else payload.assigned_agent_id=currentUser.id;
@@ -215,10 +213,10 @@ $('agentForm').onsubmit=async e=>{
 };
 let dashboardProperties=[];
 async function setPaymentPropertyOptions(){
-  const {data,error}=await supabase.from('properties').select('id,title,area,city,state').order('title');
+  const {data,error}=await supabase.from('properties').select('id,title,area,state').order('title');
   if(error){$('payProperty').innerHTML='<option value="">Property list unavailable</option>';return;}
   dashboardProperties=data||[];
-  const options=dashboardProperties.map(p=>'<option value="'+p.id+'">'+escapeHtml(p.title)+' — '+escapeHtml([p.area,p.city,p.state].filter(Boolean).join(', '))+'</option>').join('');
+  const options=dashboardProperties.map(p=>'<option value="'+p.id+'">'+escapeHtml(p.title)+' — '+escapeHtml([p.area,p.state].filter(Boolean).join(', '))+'</option>').join('');
   $('payProperty').innerHTML=(currentRole==='owner'?'<option value="">General / no property</option>':'<option value="">Select an assigned property</option>')+options;
 }
 async function loadPayments(){
@@ -260,7 +258,7 @@ async function loadMarketingProperties(){
   renderMarketingPicker();
 }
 function renderMarketingPicker(){
-  $('marketingPropertyList').innerHTML=marketingProperties.length?marketingProperties.map(p=>`<label class="marketing-property-option"><input type="checkbox" data-marketing-pick="${p.id}" ${selectedMarketingIds.has(p.id)?'checked':''}><span><strong>${escapeHtml(p.title)}</strong><small>${escapeHtml([p.area,p.city,p.state].filter(Boolean).join(', '))} · ${money(p.price)}</small></span></label>`).join(''):'<p>No available properties found. Add or mark a property as Available first.</p>';
+  $('marketingPropertyList').innerHTML=marketingProperties.length?marketingProperties.map(p=>`<label class="marketing-property-option"><input type="checkbox" data-marketing-pick="${p.id}" ${selectedMarketingIds.has(p.id)?'checked':''}><span><strong>${escapeHtml(p.title)}</strong><small>${escapeHtml([p.area,p.state].filter(Boolean).join(', '))} · ${money(p.price)}</small></span></label>`).join(''):'<p>No available properties found. Add or mark a property as Available first.</p>';
   document.querySelectorAll('[data-marketing-pick]').forEach(input=>input.onchange=()=>{
     if(input.checked){if(selectedMarketingIds.size>=8){input.checked=false;$('marketingMessage').textContent='A carousel can contain a maximum of 8 properties.';return;}selectedMarketingIds.add(input.dataset.marketingPick);}
     else selectedMarketingIds.delete(input.dataset.marketingPick);
