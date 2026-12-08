@@ -213,3 +213,13 @@
 .dashboard-modal .payment-row{align-items:center}
 .dashboard-modal .payment-row select{min-width:125px;padding:9px}
 @media(max-width:600px){.dashboard-modal .payment-summary{grid-template-columns:1fr}.dashboard-modal .dashboard-head{gap:12px}.dashboard-modal .dashboard-head h2{font-size:26px}}
+
+
+/* Public property detail media gallery: photos and playable walkthrough videos */
+.property-detail-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-content:start}
+.property-detail-media{position:relative;overflow:hidden;border-radius:12px;background:#101827;min-height:150px;aspect-ratio:4/3}
+.property-detail-media img,.property-detail-media video{display:block;width:100%;height:100%;object-fit:cover}
+.property-detail-video{grid-column:span 2;aspect-ratio:16/9}
+.property-detail-video video{object-fit:contain;background:#05080e}
+.property-detail-media .media-label{position:absolute;left:10px;bottom:10px;padding:5px 9px;border-radius:20px;background:rgba(8,13,22,.78);color:#fff;font-size:11px;pointer-events:none}
+@media(max-width:700px){.property-detail-gallery{grid-template-columns:1fr}.property-detail-video{grid-column:span 1}}
