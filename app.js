@@ -130,6 +130,7 @@ async function openDashboard(profile){
   const isOwner=currentRole==='owner';
   $('dashboardTitle').textContent=isOwner?'Owner dashboard':'Agent workspace';
   $('agentsTab').classList.toggle('hidden',!isOwner);
+  $('marketingTab').classList.toggle('hidden',!isOwner);
   $('customersTab').classList.toggle('hidden',!isOwner);
   $('overviewTab').classList.toggle('hidden',!isOwner);
   $('assignAgentField').classList.toggle('hidden',!isOwner);
@@ -141,13 +142,14 @@ supabase.auth.onAuthStateChange((_event,session)=>{currentUser=session?.user||nu
 $('logoutButton').onclick=async()=>{await supabase.auth.signOut();currentUser=null;$('dashboardDialog').close();};
 document.querySelectorAll('[data-tab]').forEach(btn=>btn.onclick=()=>{
   document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===btn));
-  ['overview','listings','enquiries','inspections','customers','payments','agents'].forEach(name=>$('dashboard'+name[0].toUpperCase()+name.slice(1)).classList.toggle('hidden',name!==btn.dataset.tab));
+  ['overview','listings','enquiries','inspections','customers','payments','agents','marketing'].forEach(name=>$('dashboard'+name[0].toUpperCase()+name.slice(1)).classList.toggle('hidden',name!==btn.dataset.tab));
   if(btn.dataset.tab==='overview'||btn.dataset.tab==='customers')loadOwnerAnalytics();
   if(btn.dataset.tab==='listings')loadOwnerListings();
   if(btn.dataset.tab==='enquiries')loadOwnerEnquiries();
   if(btn.dataset.tab==='inspections')loadOwnerInspections();
   if(btn.dataset.tab==='payments')loadPayments();
   if(btn.dataset.tab==='agents')loadAgentProfiles();
+  if(btn.dataset.tab==='marketing')loadMarketingProperties();
 });
 async function loadOwnerAnalytics(){
   ['metricCustomers','metricVisits','metricVisitors','metricLikes','metricUsers'].forEach(id=>$(id).textContent='…');
@@ -235,5 +237,88 @@ $('paymentForm').onsubmit=async e=>{
   if(error){$('paymentMessage').textContent=error.message;return;}
   $('paymentMessage').textContent='Payment record saved.';$('paymentForm').reset();$('payDate').value=new Date().toISOString().slice(0,10);await loadPayments();
 };
+
+
+/* Owner-only marketing centre */
+let marketingProperties=[];
+let selectedMarketingIds=new Set();
+let marketingSlides=[];
+const publicListingsUrl=()=>new URL('./#properties',location.href).href;
+async function loadMarketingProperties(){
+  $('marketingPropertyList').innerHTML='<p>Loading available properties…</p>';
+  const {data,error}=await supabase.from('properties').select('*').eq('status','available').order('created_at',{ascending:false});
+  if(error){$('marketingPropertyList').innerHTML='<p>Could not load properties: '+escapeHtml(error.message)+'</p>';return;}
+  marketingProperties=data||[];
+  const media=await mediaFor(marketingProperties.map(p=>p.id));
+  marketingProperties.forEach(p=>p.media=media[p.id]||[]);
+  selectedMarketingIds=new Set([...selectedMarketingIds].filter(id=>marketingProperties.some(p=>p.id===id)));
+  renderMarketingPicker();
+}
+function renderMarketingPicker(){
+  $('marketingPropertyList').innerHTML=marketingProperties.length?marketingProperties.map(p=>`<label class="marketing-property-option"><input type="checkbox" data-marketing-pick="${p.id}" ${selectedMarketingIds.has(p.id)?'checked':''}><span><strong>${escapeHtml(p.title)}</strong><small>${escapeHtml([p.area,p.city,p.state].filter(Boolean).join(', '))} · ${money(p.price)}</small></span></label>`).join(''):'<p>No available properties found. Add or mark a property as Available first.</p>';
+  document.querySelectorAll('[data-marketing-pick]').forEach(input=>input.onchange=()=>{
+    if(input.checked){if(selectedMarketingIds.size>=8){input.checked=false;$('marketingMessage').textContent='A carousel can contain a maximum of 8 properties.';return;}selectedMarketingIds.add(input.dataset.marketingPick);}
+    else selectedMarketingIds.delete(input.dataset.marketingPick);
+    $('marketingMessage').textContent=selectedMarketingIds.size+' property/properties selected.';
+  });
+}
+$('refreshMarketing').onclick=loadMarketingProperties;
+function marketingCaptionFor(rows){
+  const lines=rows.map((p,i)=>`${i+1}. ${p.title} — ${money(p.price)} | ${[p.area,p.city,p.state].filter(Boolean).join(', ')}`);
+  return `PROPERTY OPPORTUNITIES YOU SHOULD SEE! 🏡\n\nExplore these listings from E-Manuel Homes & Investments:\n\n${lines.join('\n')}\n\nInterested in any of them? Contact our team on WhatsApp: https://wa.me/2347032764883\n\nSee more properties: ${publicListingsUrl()}\n\n#EnuguRealEstate #PropertyForSale #RealEstateNigeria #LandForSale #HomesAndInvestments`;
+}
+$('buildCarousel').onclick=()=>{
+  const rows=marketingProperties.filter(p=>selectedMarketingIds.has(p.id));
+  if(rows.length<2){$('marketingMessage').textContent='Select at least two properties to create a carousel.';return;}
+  marketingSlides=rows;
+  $('marketingCaption').value=marketingCaptionFor(rows);
+  $('marketingPreview').innerHTML=rows.map((p,i)=>{
+    const cover=p.media.find(m=>m.media_type==='image')?.url||'';
+    return `<article class="marketing-slide-preview"><div class="marketing-slide-image" ${cover?'style="background-image:url(\''+escapeHtml(cover)+'\')"':''}><span>${i+1} / ${rows.length}</span><b>E-M</b></div><div class="marketing-slide-copy"><small>${escapeHtml(p.listing_type==='sale'?'FOR SALE':p.listing_type.toUpperCase())} · ${escapeHtml(p.property_type.toUpperCase())}</small><strong>${escapeHtml(p.title)}</strong><span>${escapeHtml([p.area,p.city,p.state].filter(Boolean).join(', '))}</span><b>${escapeHtml(money(p.price))}</b></div></article>`;
+  }).join('')+`<article class="marketing-slide-preview marketing-cta-preview"><div class="marketing-cta-inner"><span>E-M</span><small>E-MANUEL HOMES & INVESTMENTS</small><strong>YOUR NEXT PROPERTY<br>COULD BE HERE.</strong><p>See more properties for sale and rent.</p><b>VIEW ALL LISTINGS ↗</b></div></article>`;
+  $('marketingMessage').textContent=rows.length+' property slides and one See More Properties slide created.';
+  $('downloadCarousel').disabled=false;$('shareWhatsApp').disabled=false;$('shareFacebook').disabled=false;
+};
+function wrapCanvasText(ctx,text,maxWidth){
+  const words=String(text||'').split(/\s+/);let line='',lines=[];
+  for(const word of words){const test=line?line+' '+word:word;if(ctx.measureText(test).width>maxWidth&&line){lines.push(line);line=word;}else line=test;}
+  if(line)lines.push(line);return lines;
+}
+function roundedRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+async function loadCanvasImage(url){
+  if(!url)return null;
+  return new Promise(resolve=>{const img=new Image();img.crossOrigin='anonymous';img.onload=()=>resolve(img);img.onerror=()=>resolve(null);img.src=url;});
+}
+async function makeMarketingCanvas(p,index,total){
+  const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=1350;
+  const ctx=canvas.getContext('2d');
+  const bg=ctx.createLinearGradient(0,0,1080,1350);bg.addColorStop(0,'#142237');bg.addColorStop(1,'#080f1b');ctx.fillStyle=bg;ctx.fillRect(0,0,1080,1350);
+  const cover=p.media.find(m=>m.media_type==='image')?.url;
+  const img=await loadCanvasImage(cover);
+  if(img){const scale=Math.max(1080/img.width,760/img.height),w=img.width*scale,h=img.height*scale;ctx.save();ctx.beginPath();ctx.rect(0,0,1080,760);ctx.clip();ctx.drawImage(img,(1080-w)/2,(760-h)/2,w,h);ctx.restore();const shade=ctx.createLinearGradient(0,500,0,760);shade.addColorStop(0,'rgba(7,13,22,0)');shade.addColorStop(1,'rgba(7,13,22,.72)');ctx.fillStyle=shade;ctx.fillRect(0,0,1080,760);}
+  else{ctx.fillStyle='#263a53';ctx.fillRect(0,0,1080,760);ctx.fillStyle='#c9a76a';ctx.font='600 46px Georgia';ctx.fillText('PROPERTY OPPORTUNITY',78,380);}
+  ctx.fillStyle='#c9a76a';ctx.font='700 27px Arial';ctx.fillText('E-MANUEL HOMES & INVESTMENTS',70,820);
+  ctx.fillStyle='#f7f3eb';ctx.font='600 60px Georgia';let y=920;
+  for(const line of wrapCanvasText(ctx,p.title,930).slice(0,2)){ctx.fillText(line,70,y);y+=72;}
+  ctx.fillStyle='#c5cfdd';ctx.font='30px Arial';const loc=[p.area,p.city,p.state].filter(Boolean).join(', ');ctx.fillText(loc.slice(0,52),70,y+12);
+  ctx.fillStyle='#e4c58d';ctx.font='700 42px Arial';ctx.fillText(money(p.price),70,y+100);
+  ctx.fillStyle='#aab6c7';ctx.font='25px Arial';ctx.fillText((p.listing_type||'').toUpperCase()+' · '+(p.property_type||'').toUpperCase(),70,1190);
+  ctx.fillStyle='#f7f3eb';ctx.font='700 28px Arial';ctx.fillText('WHATSAPP 07032764883',70,1270);
+  ctx.fillStyle='#c9a76a';ctx.font='24px Arial';ctx.textAlign='right';ctx.fillText((index+1)+' / '+total,1010,1270);ctx.textAlign='left';
+  return canvas;
+}
+$('downloadCarousel').onclick=async()=>{
+  if(!marketingSlides.length)return;
+  $('marketingMessage').textContent='Preparing high-resolution advert images…';
+  for(let i=0;i<marketingSlides.length;i++){
+    const canvas=await makeMarketingCanvas(marketingSlides[i],i,marketingSlides.length);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+    if(blob){const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='emanuel-property-'+(i+1)+'.png';a.click();URL.revokeObjectURL(url);}
+  }
+  const cta=document.createElement('canvas');cta.width=1080;cta.height=1350;const ctx=cta.getContext('2d');const g=ctx.createLinearGradient(0,0,1080,1350);g.addColorStop(0,'#182a42');g.addColorStop(1,'#080f1b');ctx.fillStyle=g;ctx.fillRect(0,0,1080,1350);ctx.fillStyle='#c9a76a';ctx.font='700 34px Arial';ctx.fillText('E-MANUEL HOMES & INVESTMENTS',70,250);ctx.fillStyle='#fff';ctx.font='600 76px Georgia';ctx.fillText('YOUR NEXT PROPERTY',70,520);ctx.fillText('COULD BE HERE.',70,620);ctx.fillStyle='#cbd4df';ctx.font='34px Arial';ctx.fillText('Explore more listings for sale and rent.',70,740);ctx.fillStyle='#e4c58d';ctx.font='700 36px Arial';ctx.fillText('SEE MORE PROPERTIES  ↗',70,900);ctx.fillStyle='#fff';ctx.font='30px Arial';ctx.fillText('WhatsApp: 07034697639'.replace('07034697639','07032764883'),70,1120);ctx.font='23px Arial';ctx.fillText(location.host,70,1200);const blob=await new Promise(resolve=>cta.toBlob(resolve,'image/png'));if(blob){const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='emanuel-see-more-properties.png';a.click();URL.revokeObjectURL(url);}
+  $('marketingMessage').textContent='Advert images downloaded. Upload them as a carousel on Instagram, Facebook or TikTok.';
+};
+$('shareWhatsApp').onclick=()=>{const text=$('marketingCaption').value.trim();window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank','noopener');};
+$('shareFacebook').onclick=()=>{const url=publicListingsUrl();window.open('https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(url),'_blank','noopener');};
 
 loadProperties();
