@@ -204,7 +204,12 @@ async function loadAgentProfiles(){
 $('agentForm').onsubmit=async e=>{
   e.preventDefault();$('agentMessage').textContent='Sending invitation…';
   const {data,error}=await supabase.functions.invoke('invite-agent',{body:{full_name:$('agentName').value.trim(),email:$('agentEmail').value.trim(),phone:$('agentPhone').value.trim()}});
-  if(error||data?.error){$('agentMessage').textContent=data?.error||error.message||'Invitation failed.';return;}
+  if(error||data?.error){
+    let detail=data?.error||error?.message||'Invitation failed.';
+    if(error?.context&&typeof error.context.json==='function'){try{const body=await error.context.clone().json();if(body?.error)detail=body.error;}catch{}}
+    console.error('Agent invitation failed:',error||data);
+    $('agentMessage').textContent=detail;return;
+  }
   $('agentMessage').textContent='Invitation sent to '+data.agent.email+'. The agent can set their password from the email link.';
   $('agentForm').reset();await loadAgentProfiles();
 };
