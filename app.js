@@ -57,7 +57,7 @@ async function mediaFor(ids) {
   return grouped;
 }
 async function loadProperties() {
-  const {data,error} = await supabase.from('properties').select('*').eq('status','available').order('featured',{ascending:false}).order('created_at',{ascending:false});
+  const {data,error} = await supabase.from('properties').select('id,title,slug,description,property_type,listing_type,price,currency,state,area,bedrooms,bathrooms,toilets,land_size,features,status,featured,created_at').eq('status','available').order('featured',{ascending:false}).order('created_at',{ascending:false});
   if (error) { $('propertyGrid').innerHTML = '<div class="empty-state">Property listings are temporarily unavailable. Please contact our team.</div>'; return; }
   properties = data || [];
   const media = await mediaFor(properties.map(p=>p.id));
@@ -267,7 +267,7 @@ function renderMarketingPicker(){
 }
 $('refreshMarketing').onclick=loadMarketingProperties;
 function marketingCaptionFor(rows){
-  const lines=rows.map((p,i)=>`${i+1}. ${p.title} — ${money(p.price)} | ${[p.area,p.city,p.state].filter(Boolean).join(', ')}`);
+  const lines=rows.map((p,i)=>`${i+1}. ${p.title} — ${money(p.price)} | ${[p.area,p.state].filter(Boolean).join(', ')}`);
   return `PROPERTY OPPORTUNITIES YOU SHOULD SEE! 🏡\n\nExplore these listings from E-Manuel Homes & Investments:\n\n${lines.join('\n')}\n\nInterested in any of them? Contact our team on WhatsApp: https://wa.me/2347032764883\n\nSee more properties: ${publicListingsUrl()}\n\n#EnuguRealEstate #PropertyForSale #RealEstateNigeria #LandForSale #HomesAndInvestments`;
 }
 $('buildCarousel').onclick=()=>{
@@ -303,7 +303,7 @@ async function makeMarketingCanvas(p,index,total){
   ctx.fillStyle='#c9a76a';ctx.font='700 27px Arial';ctx.fillText('E-MANUEL HOMES & INVESTMENTS',70,820);
   ctx.fillStyle='#f7f3eb';ctx.font='600 60px Georgia';let y=920;
   for(const line of wrapCanvasText(ctx,p.title,930).slice(0,2)){ctx.fillText(line,70,y);y+=72;}
-  ctx.fillStyle='#c5cfdd';ctx.font='30px Arial';const loc=[p.area,p.city,p.state].filter(Boolean).join(', ');ctx.fillText(loc.slice(0,52),70,y+12);
+  ctx.fillStyle='#c5cfdd';ctx.font='30px Arial';const loc=[p.area,p.state].filter(Boolean).join(', ');ctx.fillText(loc.slice(0,52),70,y+12);
   ctx.fillStyle='#e4c58d';ctx.font='700 42px Arial';ctx.fillText(money(p.price),70,y+100);
   ctx.fillStyle='#aab6c7';ctx.font='25px Arial';ctx.fillText((p.listing_type||'').toUpperCase()+' · '+(p.property_type||'').toUpperCase(),70,1190);
   ctx.fillStyle='#f7f3eb';ctx.font='700 28px Arial';ctx.fillText('WHATSAPP 07032764883',70,1270);
