@@ -165,7 +165,7 @@ async function loadOwnerAnalytics(){
   $('ownerCustomers').innerHTML=customers.length?customers.map(u=>'<div class="owner-row customer-row"><div><strong>'+escapeHtml(u.full_name||'Unnamed customer')+'</strong><small>'+escapeHtml(u.email||'No email')+' · '+escapeHtml(u.phone||'No phone')+'</small></div><small>Joined '+(u.created_at?new Date(u.created_at).toLocaleDateString():'—')+'</small></div>').join(''):'<p>No customer accounts registered yet.</p>';
 }
 async function loadOwnerListings(){
-  const {data,error}=await supabase.from('properties').select('*').order('created_at',{ascending:false});
+  const {data,error}=await supabase.from('properties').select('id,title,slug,description,property_type,listing_type,price,currency,state,area,bedrooms,bathrooms,toilets,land_size,features,status,featured,created_by,created_at,updated_at,assigned_agent_id').order('created_at',{ascending:false});
   if(error){$('ownerListings').innerHTML='<p>Could not load listings: '+escapeHtml(error.message)+'</p>';return;}
   const rows=data||[];
   $('ownerListings').innerHTML=rows.map(p=>{const agent=agentProfiles.find(a=>a.id===p.assigned_agent_id);return `<div class="owner-row"><div><strong>${escapeHtml(p.title)}</strong><small>${escapeHtml(locationText(p))} · ${p.status} · ${money(p.price)}${p.assigned_agent_id?' · Agent: '+escapeHtml(agent?.full_name||'Assigned agent'):''}</small></div><div><button data-edit="${p.id}">Edit</button> <button data-delete="${p.id}">Delete</button></div></div>`;}).join('')||'<p>No properties added yet.</p>';
@@ -183,7 +183,7 @@ $('propertyForm').onsubmit=async e=>{
   if(!id)payload.created_by=currentUser.id;
   if(currentRole==='owner')payload.assigned_agent_id=$('pAssignedAgent').value||null;
   else payload.assigned_agent_id=currentUser.id;
-  const result=id?await supabase.from('properties').update(payload).eq('id',id).select().single():await supabase.from('properties').insert(payload).select().single();
+  const result=id?await supabase.from('properties').update(payload).eq('id',id).select('id,title,slug,description,property_type,listing_type,price,currency,state,area,bedrooms,bathrooms,toilets,land_size,features,status,featured,created_by,created_at,updated_at,assigned_agent_id').single():await supabase.from('properties').insert(payload).select('id,title,slug,description,property_type,listing_type,price,currency,state,area,bedrooms,bathrooms,toilets,land_size,features,status,featured,created_by,created_at,updated_at,assigned_agent_id').single();
   if(result.error){$('propertyMessage').textContent=result.error.message;return;}
   const propertyId=result.data.id;
   for(const file of [...$('pMedia').files]){const path=`${propertyId}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,'-')}`;const upload=await supabase.storage.from('property-media').upload(path,file,{upsert:false,contentType:file.type});if(!upload.error){await supabase.from('property_media').insert({property_id:propertyId,media_type:file.type.startsWith('video/')?'video':'image',storage_path:path,alt_text:file.name});}}
@@ -249,7 +249,7 @@ let marketingSlides=[];
 const publicListingsUrl=()=>new URL('./#properties',location.href).href;
 async function loadMarketingProperties(){
   $('marketingPropertyList').innerHTML='<p>Loading available properties…</p>';
-  const {data,error}=await supabase.from('properties').select('*').eq('status','available').order('created_at',{ascending:false});
+  const {data,error}=await supabase.from('properties').select('id,title,slug,description,property_type,listing_type,price,currency,state,area,bedrooms,bathrooms,toilets,land_size,features,status,featured,created_at').eq('status','available').order('created_at',{ascending:false});
   if(error){$('marketingPropertyList').innerHTML='<p>Could not load properties: '+escapeHtml(error.message)+'</p>';return;}
   marketingProperties=data||[];
   const media=await mediaFor(marketingProperties.map(p=>p.id));
